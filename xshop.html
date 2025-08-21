@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>X Shop</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin:0; padding:0; background:#f8f9fa; color:#333; }
+    header { background: linear-gradient(to right, #3b82f6, #6366f1); color:white; padding:50px 20px; text-align:center; }
+    header h1 { font-size:48px; margin-bottom:10px; }
+    nav { background:white; padding:15px; display:flex; justify-content:space-between; align-items:center; position:sticky; top:0; box-shadow:0 2px 5px rgba(0,0,0,0.1); }
+    nav a { margin:0 10px; text-decoration:none; color:#333; }
+    nav a:hover { color:#3b82f6; }
+    .btn { padding:10px 20px; border:none; border-radius:6px; cursor:pointer; }
+    .btn-primary { background:#3b82f6; color:white; }
+    .btn-danger { background:#ef4444; color:white; }
+    .btn-outline { background:white; border:1px solid #ccc; }
+    .products { display:grid; grid-template-columns:repeat(auto-fit, minmax(250px,1fr)); gap:20px; padding:40px; max-width:1200px; margin:auto; }
+    .card { background:white; border-radius:12px; box-shadow:0 2px 5px rgba(0,0,0,0.1); overflow:hidden; }
+    .card img { width:100%; height:200px; object-fit:cover; }
+    .card-body { padding:15px; }
+    .cart-panel, .admin-panel, .payment-modal { position:fixed; top:0; right:0; height:100%; width:350px; background:white; box-shadow:-2px 0 5px rgba(0,0,0,0.2); padding:20px; overflow-y:auto; display:none; z-index:1000; }
+    .modal-overlay { position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); display:none; z-index:999; }
+    footer { background:#111; color:white; text-align:center; padding:20px; margin-top:50px; }
+    input, textarea { width:100%; padding:8px; margin-top:5px; border:1px solid #ccc; border-radius:6px; }
+  </style>
+</head>
+<body>
+
+  <nav>
+    <h2>X Shop</h2>
+    <div>
+      <a href="#products">Products</a>
+      <a href="#contact">Contact</a>
+      <button class="btn btn-outline" onclick="toggleCart()">Cart (<span id="cart-count">0</span>)</button>
+      <button class="btn btn-outline" onclick="toggleAdmin()">Admin</button>
+    </div>
+  </nav>
+
+  <header>
+    <h1>Welcome to X Shop</h1>
+    <p>Premium products that make your life better.</p>
+  </header>
+
+  <section id="products" class="products"></section>
+
+  <!-- CART PANEL -->
+  <div class="modal-overlay" id="cart-overlay" onclick="toggleCart()"></div>
+  <div class="cart-panel" id="cart-panel">
+    <h3>Your Cart</h3>
+    <div id="cart-items"></div>
+    <p><strong>Total:</strong> $<span id="cart-total">0.00</span></p>
+    <button class="btn btn-primary" onclick="openPayment()">Checkout</button>
+  </div>
+
+  <!-- PAYMENT MODAL -->
+  <div class="modal-overlay" id="payment-overlay" onclick="closePayment()"></div>
+  <div class="payment-modal" id="payment-modal">
+    <h3>Choose Payment</h3>
+    <button class="btn btn-primary" onclick="window.location.href='https://www.paypal.me/NathanielGarcia614'">Pay with PayPal</button>
+    <button class="btn btn-primary" style="background:#8e24aa;" onclick="alert('GCash Payment: 09XXXXXXXXX')">Pay with GCash</button>
+    <button class="btn btn-outline" onclick="closePayment()">Cancel</button>
+  </div>
+
+  <!-- ADMIN PANEL -->
+  <div class="modal-overlay" id="admin-overlay" onclick="toggleAdmin()"></div>
+  <div class="admin-panel" id="admin-panel">
+    <h3>Admin Panel</h3>
+    <div id="admin-login">
+      <input type="password" id="admin-password" placeholder="Enter password">
+      <button class="btn btn-primary" onclick="loginAdmin()">Login</button>
+      <p>Default password: <code>admin123</code></p>
+    </div>
+    <div id="admin-content" style="display:none;">
+      <button class="btn btn-primary" onclick="addProduct()">+ Add Product</button>
+      <div id="product-list"></div>
+    </div>
+  </div>
+
+  <footer>
+    <p>© 2025 X Shop. All rights reserved.</p>
+  </footer>
+
+<script>
+  let products = JSON.parse(localStorage.getItem("xshop_products")) || [
+    {id:1, name:"Premium Product", description:"High-quality product.", price:49.99, image:"https://source.unsplash.com/400x300/?product"},
+    {id:2, name:"Exclusive Item", description:"Limited edition item.", price:79.99, image:"https://source.unsplash.com/400x300/?gadget"}
+  ];
+  let cart = [];
+  let adminLoggedIn = false;
+
+  function renderProducts(){
+    const container=document.getElementById("products");
+    container.innerHTML="";
+    products.forEach(p=>{
+      container.innerHTML+=`
+        <div class="card">
+          <img src="${p.image}" alt="${p.name}">
+          <div class="card-body">
+            <h4>${p.name}</h4>
+            <p>${p.description}</p>
+            <p><strong>$${p.price.toFixed(2)}</strong></p>
+            <button class="btn btn-primary" onclick="addToCart(${p.id})">Add to Cart</button>
+          </div>
+        </div>`;
+    });
+  }
+
+  function addToCart(id){
+    const product=products.find(p=>p.id===id);
+    cart.push(product);
+    document.getElementById("cart-count").textContent=cart.length;
+  }
+
+  function toggleCart(){
+    document.getElementById("cart-panel").style.display = document.getElementById("cart-panel").style.display==="block"?"none":"block";
+    document.getElementById("cart-overlay").style.display = document.getElementById("cart-overlay").style.display==="block"?"none":"block";
+    renderCart();
+  }
+
+  function renderCart(){
+    const container=document.getElementById("cart-items");
+    container.innerHTML="";
+    let total=0;
+    cart.forEach((item,i)=>{
+      total+=item.price;
+      container.innerHTML+=`<div>${item.name} - $${item.price.toFixed(2)} <button onclick="removeFromCart(${i})">x</button></div>`;
+    });
+    document.getElementById("cart-total").textContent=total.toFixed(2);
+  }
+
+  function removeFromCart(i){
+    cart.splice(i,1);
+    document.getElementById("cart-count").textContent=cart.length;
+    renderCart();
+  }
+
+  function openPayment(){
+    document.getElementById("payment-modal").style.display="block";
+    document.getElementById("payment-overlay").style.display="block";
+  }
+
+  function closePayment(){
+    document.getElementById("payment-modal").style.display="none";
+    document.getElementById("payment-overlay").style.display="none";
+  }
+
+  function toggleAdmin(){
+    const panel=document.getElementById("admin-panel");
+    const overlay=document.getElementById("admin-overlay");
+    panel.style.display=panel.style.display==="block"?"none":"block";
+    overlay.style.display=overlay.style.display==="block"?"none":"block";
+    if(adminLoggedIn) renderAdmin();
+  }
+
+  function loginAdmin(){
+    const pass=document.getElementById("admin-password").value;
+    if(pass==="admin123"){ 
+      adminLoggedIn=true;
+      document.getElementById("admin-login").style.display="none";
+      document.getElementById("admin-content").style.display="block";
+      renderAdmin();
+    } else {
+      alert("Wrong password");
+    }
+  }
+
+  function renderAdmin(){
+    const list=document.getElementById("product-list");
+    list.innerHTML="";
+    products.forEach((p,i)=>{
+      list.innerHTML+=`
+        <div style="border:1px solid #ccc; padding:10px; margin:10px 0;">
+          <input value="${p.name}" onchange="updateProduct(${p.id},'name',this.value)">
+          <input type="number" value="${p.price}" onchange="updateProduct(${p.id},'price',parseFloat(this.value))">
+          <textarea onchange="updateProduct(${p.id},'description',this.value)">${p.description}</textarea>
+          <input type="file" accept="image/*" onchange="uploadImage(event,${p.id})">
+          <img src="${p.image}" style="width:100px; height:100px; object-fit:cover;">
+          <button class="btn btn-danger" onclick="deleteProduct(${p.id})">Delete</button>
+        </div>`;
+    });
+  }
+
+  function updateProduct(id,field,value){
+    products=products.map(p=>p.id===id?{...p,[field]:value}:p);
+    localStorage.setItem("xshop_products",JSON.stringify(products));
+    renderProducts();
+    renderAdmin();
+  }
+
+  function deleteProduct(id){
+    products=products.filter(p=>p.id!==id);
+    localStorage.setItem("xshop_products",JSON.stringify(products));
+    renderProducts();
+    renderAdmin();
+  }
+
+  function addProduct(){
+    const newProduct={id:Date.now(), name:"New Product", description:"Description", price:0, image:""};
+    products.push(newProduct);
+    localStorage.setItem("xshop_products",JSON.stringify(products));
+    renderProducts();
+    renderAdmin();
+  }
+
+  function uploadImage(event,id){
+    const file=event.target.files[0];
+    const reader=new FileReader();
+    reader.onload=e=>{
+      updateProduct(id,"image",e.target.result);
+    };
+    reader.readAsDataURL(file);
+  }
+
+  renderProducts();
+</script>
+
+</body>
+</html>
